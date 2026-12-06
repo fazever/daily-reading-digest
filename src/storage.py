@@ -11,6 +11,33 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 TRACKING_PARAM_PREFIXES = ("utm_", "at_", "fbclid", "gclid", "ocid", "ref", "src")
 
+DEFAULT_FOLDERS = [
+    "AIGC 相关",
+    "低空与工程",
+    "Agent 与插件",
+    "实用工具与效率",
+    "深度阅读与杂谈",
+    "未分类",
+]
+
+
+def suggest_folder(item: Dict[str, Any]) -> str:
+    """根据条目标题、标签与简介智能推荐默认收藏夹。"""
+    blob = " ".join(
+        str(item.get(k) or "")
+        for k in ("title", "item_key", "tag", "summary", "extra_note")
+    ).lower()
+
+    if any(k in blob for k in ("低空", "无人机", "evtol", "drone", "uav", "px4", "ardupilot", "飞控", "机器人", "robot", "嵌入式", "esp32", "自动驾驶", "openpilot", "工科")):
+        return "低空与工程"
+    if any(k in blob for k in ("agent", "智能体", "mcp", "插件", "plugin", "skill", "claude code", "codex", "工作流", "workflow", "编排", "多代理")):
+        return "Agent 与插件"
+    if any(k in blob for k in ("aigc", "大模型", "llm", "微调", "生图", "视频生成", "语音", "模型", "transformer", "deepseek", "openai", "anthropic", "ai ")):
+        return "AIGC 相关"
+    if item.get("item_type") == "article":
+        return "深度阅读与杂谈"
+    return "实用工具与效率"
+
 
 def make_item_id(item_type: str, url_or_key: str) -> str:
     """生成稳定的 12 位短 ID，供邮件内一键收藏链接使用。"""
@@ -94,9 +121,29 @@ class SeenStorage:
                     extra_note TEXT DEFAULT '',
                     source_name TEXT DEFAULT '',
                     starred_github INTEGER DEFAULT 0,
+                    folder TEXT DEFAULT '未分类',
                     saved_at TEXT NOT NULL
                 )
                 """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS folders (
+                    name TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            # 兼容旧库：若 bookmarks 表尚未有 folder 列则平滑新增
+            existing_cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(bookmarks)").fetchall()
+            }
+            if "folder" not in existing_cols:
+                conn.execute("ALTER TABLE bookmarks ADD COLUMN folder TEXT DEFAULT '未分类'")
+            now = datetime.now().isoformat()
+            conn.executemany(
+                "INSERT OR IGNORE INTO folders (name, created_at) VALUES (?, ?)",
+                [(name, now) for name in DEFAULT_FOLDERS],
             )
             conn.commit()
 
@@ -191,23 +238,32 @@ class SeenStorage:
             ).fetchone()
         return self._row_to_dict(row, cols) if row else None
 
-    def add_bookmark_by_id(self, item_id: str) -> Tuple[Optional[Dict[str, Any]], bool]:
+    def add_bookmark_by_id(
+        self, item_id: str, folder: Optional[str] = None
+    ) -> Tuple[Optional[Dict[str, Any]], bool]:
         """按短 ID 将日报条目加入收藏夹，返回 (item_dict, is_newly_added)。"""
         item = self.get_digest_item(item_id)
         if not item:
             return None, False
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
         with closing(self._connect()) as conn:
-            exists = conn.execute(
-                "SELECT 1 FROM bookmarks WHERE id = ?", (item_id,)
+            row = conn.execute(
+                "SELECT folder, saved_at FROM bookmarks WHERE id = ?", (item_id,)
             ).fetchone()
-            if exists:
+            if row:
+                item["folder"] = row[0] or "未分类"
+                item["saved_at"] = row[1]
                 return item, False
+            target_folder = (folder or "").strip() or suggest_folder(item)
+            conn.execute(
+                "INSERT OR IGNORE INTO folders (name, created_at) VALUES (?, ?)",
+                (target_folder, datetime.now().isoformat()),
+            )
             conn.execute(
                 """
                 INSERT INTO bookmarks
-                (id, item_type, item_key, title, url, tag, summary, extra_note, source_name, starred_github, saved_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                (id, item_type, item_key, title, url, tag, summary, extra_note, source_name, starred_github, folder, saved_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
                 """,
                 (
                     item["id"],
@@ -219,12 +275,61 @@ class SeenStorage:
                     item.get("summary", ""),
                     item.get("extra_note", ""),
                     item.get("source_name", ""),
+                    target_folder,
                     now,
                 ),
             )
             conn.commit()
+        item["folder"] = target_folder
         item["saved_at"] = now
         return item, True
+
+    def list_folders(self) -> List[str]:
+        with closing(self._connect()) as conn:
+            rows = conn.execute("SELECT name FROM folders ORDER BY rowid ASC").fetchall()
+        names = [r[0] for r in rows if r[0]]
+        if "未分类" not in names:
+            names.append("未分类")
+        return names
+
+    def add_folder(self, name: str) -> bool:
+        clean = (name or "").strip()
+        if not clean:
+            return False
+        with closing(self._connect()) as conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO folders (name, created_at) VALUES (?, ?)",
+                (clean, datetime.now().isoformat()),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+    def delete_folder(self, name: str) -> bool:
+        clean = (name or "").strip()
+        if not clean or clean == "未分类":
+            return False
+        with closing(self._connect()) as conn:
+            conn.execute(
+                "UPDATE bookmarks SET folder = '未分类' WHERE folder = ?",
+                (clean,),
+            )
+            cur = conn.execute("DELETE FROM folders WHERE name = ?", (clean,))
+            conn.commit()
+            return cur.rowcount > 0
+
+    def move_bookmark_folder(self, item_id: str, folder: str) -> bool:
+        target = (folder or "").strip() or "未分类"
+        with closing(self._connect()) as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO folders (name, created_at) VALUES (?, ?)",
+                (target, datetime.now().isoformat()),
+            )
+            cur = conn.execute(
+                "UPDATE bookmarks SET folder = ? WHERE id = ?",
+                (target, item_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
 
     def mark_bookmark_starred(self, item_id: str) -> None:
         with closing(self._connect()) as conn:
@@ -240,7 +345,9 @@ class SeenStorage:
             conn.commit()
             return cur.rowcount > 0
 
-    def list_bookmarks(self, item_type: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_bookmarks(
+        self, item_type: Optional[str] = None, folder: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         cols = [
             "id",
             "item_type",
@@ -252,59 +359,70 @@ class SeenStorage:
             "extra_note",
             "source_name",
             "starred_github",
+            "folder",
             "saved_at",
         ]
-        query = f"SELECT {', '.join(cols)} FROM bookmarks"
-        params: tuple = ()
+        clauses: List[str] = []
+        params: List[Any] = []
         if item_type in ("github", "article"):
-            query += " WHERE item_type = ?"
-            params = (item_type,)
+            clauses.append("item_type = ?")
+            params.append(item_type)
+        if folder:
+            clauses.append("folder = ?")
+            params.append(folder)
+        query = f"SELECT {', '.join(cols)} FROM bookmarks"
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY saved_at DESC"
         with closing(self._connect()) as conn:
-            rows = conn.execute(query, params).fetchall()
-        return [self._row_to_dict(r, cols) for r in rows]
+            rows = conn.execute(query, tuple(params)).fetchall()
+        results = []
+        for r in rows:
+            d = self._row_to_dict(r, cols)
+            d["folder"] = d.get("folder") or "未分类"
+            results.append(d)
+        return results
 
     def export_bookmarks_markdown(self, md_path: str | Path) -> Path:
-        """将全部收藏同步导出为可读的 Markdown 文件，方便随时备份或检索。"""
+        """按收藏夹分组同步导出为可读的 Markdown 文件，方便随时备份或检索。"""
         out = Path(md_path)
         out.parent.mkdir(parents=True, exist_ok=True)
         items = self.list_bookmarks()
-        github_items = [x for x in items if x["item_type"] == "github"]
-        article_items = [x for x in items if x["item_type"] == "article"]
+        folders = self.list_folders()
+
+        grouped: Dict[str, List[Dict[str, Any]]] = {f: [] for f in folders}
+        for b in items:
+            f = b.get("folder") or "未分类"
+            grouped.setdefault(f, []).append(b)
 
         lines = [
             "# 我的每日伴读收藏夹",
             "",
-            f"> 共收藏 **{len(items)}** 项（GitHub 项目 {len(github_items)} 个 · 精选文章 {len(article_items)} 篇）",
-            "",
-            "## 🚀 GitHub 项目收藏",
+            f"> 共收藏 **{len(items)}** 项，分布在 **{sum(1 for v in grouped.values() if v)}** 个收藏夹中",
             "",
         ]
-        if not github_items:
-            lines.append("_暂无收藏的 GitHub 项目_")
+        for folder_name, folder_items in grouped.items():
+            if not folder_items:
+                continue
+            lines.append(f"## 📁 {folder_name}（{len(folder_items)}）")
             lines.append("")
-        for b in github_items:
-            star_tag = " · ⭐ 已自动 Star" if b.get("starred_github") else ""
-            lines.append(f"### [{b['title']}]({b['url']})")
-            lines.append(f"- 仓库：`{b['item_key']}` | 分类：{b['tag']} | 收藏时间：{b['saved_at']}{star_tag}")
-            if b.get("summary"):
-                lines.append(f"- 简介：{b['summary']}")
-            if b.get("extra_note"):
-                lines.append(f"- AI 魔改灵感：{b['extra_note']}")
-            lines.append("")
-
-        lines.extend(["## 📖 精选文章收藏", ""])
-        if not article_items:
-            lines.append("_暂无收藏的精选文章_")
-            lines.append("")
-        for b in article_items:
-            lines.append(f"### [{b['title']}]({b['url']})")
-            lines.append(f"- 来源：{b['source_name']} | 分类：{b['tag']} | 收藏时间：{b['saved_at']}")
-            if b.get("summary"):
-                lines.append(f"- 精华导读：{b['summary']}")
-            if b.get("extra_note"):
-                lines.append(f"- 金句/亮点：{b['extra_note']}")
-            lines.append("")
+            for b in folder_items:
+                is_gh = b["item_type"] == "github"
+                icon = "🚀" if is_gh else "📖"
+                star_tag = " · ⭐ 已自动 Star" if b.get("starred_github") else ""
+                lines.append(f"### {icon} [{b['title']}]({b['url']})")
+                meta = (
+                    f"- 仓库：`{b['item_key']}`"
+                    if is_gh
+                    else f"- 来源：{b['source_name']}"
+                )
+                lines.append(f"{meta} | 标签：{b['tag']} | 收藏时间：{b['saved_at']}{star_tag}")
+                if b.get("summary"):
+                    lines.append(f"- 简介：{b['summary']}")
+                if b.get("extra_note"):
+                    note_label = "AI 魔改灵感" if is_gh else "金句/亮点"
+                    lines.append(f"- {note_label}：{b['extra_note']}")
+                lines.append("")
 
         out.write_text("\n".join(lines), encoding="utf-8")
         return out

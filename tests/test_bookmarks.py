@@ -2,12 +2,13 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import urlopen
 
 from src.bookmark_server import create_server
 from src.mailer import render_html_digest
 from src.models import CuratedArticle, CuratedGitHubRepo, DigestReport
-from src.storage import SeenStorage, make_item_id
+from src.storage import SeenStorage, make_item_id, suggest_folder
 
 
 class TestBookmarksFeature(unittest.TestCase):
@@ -45,16 +46,32 @@ class TestBookmarksFeature(unittest.TestCase):
 
                 with urlopen(f"http://127.0.0.1:{port}/save?id={item_id}") as r:
                     body = r.read().decode("utf-8")
-                    self.assertIn("已一键收藏", body)
+                    self.assertIn("低空与工程", body)
                     self.assertIn("开源自动驾驶系统", body)
 
                 self.assertTrue(md_path.exists())
-                self.assertIn("commaai/openpilot", md_path.read_text(encoding="utf-8"))
+                md_text = md_path.read_text(encoding="utf-8")
+                self.assertIn("低空与工程", md_text)
+                self.assertIn("commaai/openpilot", md_text)
+
+                # Move to custom folder
+                with urlopen(f"http://127.0.0.1:{port}/move?id={item_id}&folder={quote('Agent 与插件')}&next=saved") as r:
+                    moved_body = r.read().decode("utf-8")
+                    self.assertIn("已移动到「Agent 与插件」", moved_body)
+
+                # Add & delete custom folder
+                with urlopen(f"http://127.0.0.1:{port}/folder/add?name={quote('飞控算法')}") as r:
+                    self.assertEqual(r.status, 200)
+                self.assertIn("飞控算法", storage.list_folders())
+                with urlopen(f"http://127.0.0.1:{port}/folder/delete?name={quote('飞控算法')}") as r:
+                    self.assertEqual(r.status, 200)
+                self.assertNotIn("飞控算法", storage.list_folders())
 
                 with urlopen(f"http://127.0.0.1:{port}/") as r:
                     home = r.read().decode("utf-8")
                     self.assertIn("开源自动驾驶系统", home)
-                    self.assertIn("我的灵感收藏夹", home)
+                    self.assertIn("AIGC 相关", home)
+                    self.assertIn("Agent 与插件", home)
 
                 with urlopen(f"http://127.0.0.1:{port}/delete?id={item_id}") as r:
                     self.assertEqual(r.status, 200)
@@ -62,6 +79,20 @@ class TestBookmarksFeature(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+    def test_suggest_folder_categories(self):
+        self.assertEqual(
+            suggest_folder({"title": "MCP 插件编排 Agent 工作流", "item_type": "github"}),
+            "Agent 与插件",
+        )
+        self.assertEqual(
+            suggest_folder({"title": "本地微调大模型生图工具", "item_type": "github"}),
+            "AIGC 相关",
+        )
+        self.assertEqual(
+            suggest_folder({"title": "无人机 PX4 飞控仿真", "item_type": "github"}),
+            "低空与工程",
+        )
 
     def test_mailer_includes_one_click_bookmark_links(self):
         report = DigestReport(
