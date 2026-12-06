@@ -1,0 +1,241 @@
+﻿# 姣忔棩浼磋鏃ユ姤 - 瀹為檯閰嶇疆鏂囦欢锛堝凡鍔犲叆 .gitignore锛屼笉浼氭彁浜ゅ埌 Git锛?
+general:
+  db_path: "data/digest.db"
+  log_path: "logs/digest.log"
+  request_timeout: 18
+  # 鐣欑┖鍒欒嚜鍔ㄨ鍙?Windows 绯荤粺浠ｇ悊锛涘闇€鎵嬪姩鎸囧畾鍙～濡?"http://127.0.0.1:7890"
+  proxy_url: ""
+
+user_profile: >
+  鎴戞槸鍖椾含鐞嗗伐澶у澶т簩鏈鐢燂紝涓撲笟鏄€屼綆绌虹粡娴庝笌宸ョ▼銆嶃€?  骞虫椂鍑轰簬鍏磋叮鐖卞ソ浼氱敤 AI 杈呭姪鍋氫竴浜涘皬椤圭洰锛岃竟鍋氳竟瀛︼紝鐩殑鏄煿鍏讳娇鐢?AI 鐨勬晱鎰熷害涓庣啛缁冨害銆?  鎴戠殑闃呰鍋忓ソ锛?  1. GitHub 椤圭洰锛氬枩娆㈣创杩戜笓涓氾紙鏃犱汉鏈恒€乪VTOL銆佷豢鐪熴€佺‖浠躲€佸彲瑙嗗寲锛夈€佸涔犵敓娲诲疄鐢ㄥ伐鍏枫€佸ソ鐜╃殑 AI 搴旂敤锛?     涓嶈杩囦簬纭牳鏅︽订鐨勪紒涓氱骇搴曞眰妗嗘灦锛屼絾甯屾湜绌挎彃鑳借鎴戣蛋鍑鸿垝閫傚尯銆佹€濇兂鐮村湀鐨勮法鐣屽垱鎰忛」鐩紝
+     鏈€濂借兘缁欐垜鎻愪緵鐢?AI 杈呭姪澶嶅埢鎴栦簩娆℃敼杩涚殑鐏垫劅銆?  2. 鏂伴椈锛氶櫎鍥藉唴澶栧ぇ浜嬪锛岄噸鐐瑰叧娉ㄤ綆绌虹粡娴庝笌鍓嶆部绉戞妧銆佽储缁忓晢涓氥€佹斂娌汇€佸浜ゃ€佸啗浜嬬瓑鎷撳睍瑙嗛噹鐨勫唴瀹广€?  3. 鏂囩珷锛氱‖鏍告€濊€冿紙璐㈡姤鍒嗘瀽銆佺粡娴庨娴嬨€佹斂璇勬繁搴︼級涓庤交鏉捐皟鍓傦紙鐭瘒鏁呬簨銆佷汉鐢熷摬鐞嗐€佺鎶€鏂囧寲鏉傝皥锛夐兘瑕佹湁銆?  4. 璇█锛氫腑鑻辨枃婧愬潎鍙紝鍏ㄩ儴鏁寸悊缂栬瘧鎴愯嚜鐒舵祦鐣呯殑绠€浣撲腑鏂囷紝淇濈暀鍘熸枃閾炬帴銆?
+curation:
+  github_count: 7
+  news_count: 18
+  article_count: 7
+
+github:
+  # 鍙€夛細濉?GitHub Personal Access Token 鎻愰珮 Search API 闄愰锛屼笉濉篃鑳芥甯哥敤
+  token: ""
+  domain_query: "(drone OR uav OR evtol OR robotics) stars:>60"
+
+news:
+  lookback_days: 3
+  feeds:
+    # --- 鍥藉唴澶栧ぇ浜?---
+    - name: "BBC 涓枃"
+      url: "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml"
+      category: "鍥藉唴澶栧ぇ浜?
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    - name: "BBC World"
+      url: "https://feeds.bbci.co.uk/news/world/rss.xml"
+      category: "鍥藉唴澶栧ぇ浜?
+      lang: "en"
+      max_items: 8
+      enabled: true
+
+    - name: "NPR World"
+      url: "https://feeds.npr.org/1004/rss.xml"
+      category: "鍥藉唴澶栧ぇ浜?
+      lang: "en"
+      max_items: 8
+      enabled: true
+
+    - name: "Google News 鍥藉唴瑕侀椈"
+      url: "https://news.google.com/rss/headlines/section/topic/NATION?hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+      category: "鍥藉唴澶栧ぇ浜?
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    # --- 鏀跨粡路澶栦氦路鍐涗簨 ---
+    - name: "Al Jazeera"
+      url: "https://www.aljazeera.com/xml/rss/all.xml"
+      category: "鏀跨粡路澶栦氦路鍐涗簨"
+      lang: "en"
+      max_items: 8
+      enabled: true
+
+    - name: "The Diplomat 澶栦氦瀛︿汉"
+      url: "https://thediplomat.com/feed/"
+      category: "鏀跨粡路澶栦氦路鍐涗簨"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "Defense News 闃插姟鏂伴椈"
+      url: "https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml"
+      category: "鏀跨粡路澶栦氦路鍐涗簨"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "War on the Rocks"
+      url: "https://warontherocks.com/feed/"
+      category: "鏀跨粡路澶栦氦路鍐涗簨"
+      lang: "en"
+      max_items: 5
+      enabled: true
+
+    - name: "DW 寰峰浗涔嬪０涓枃"
+      url: "https://rss.dw.com/xml/rss-chi-all"
+      category: "鏀跨粡路澶栦氦路鍐涗簨"
+      lang: "zh"
+      max_items: 6
+      enabled: true
+
+    # --- 浣庣┖缁忔祹涓庡墠娌跨鎶€ ---
+    - name: "浣庣┖缁忔祹涓巈VTOL涓撻"
+      url: "https://news.google.com/rss/search?q=%E4%BD%8E%E7%A9%BA%E7%BB%8F%E6%B5%8E+OR+eVTOL+OR+%E6%97%A0%E4%BA%BA%E6%9C%BA&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+      category: "浣庣┖缁忔祹涓庡墠娌跨鎶€"
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    - name: "DroneDJ"
+      url: "https://dronedj.com/feed/"
+      category: "浣庣┖缁忔祹涓庡墠娌跨鎶€"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "DroneLife"
+      url: "https://dronelife.com/feed/"
+      category: "浣庣┖缁忔祹涓庡墠娌跨鎶€"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "TechCrunch"
+      url: "https://techcrunch.com/feed/"
+      category: "浣庣┖缁忔祹涓庡墠娌跨鎶€"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "The Verge"
+      url: "https://www.theverge.com/rss/index.xml"
+      category: "浣庣┖缁忔祹涓庡墠娌跨鎶€"
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    # --- 璐㈢粡涓庡晢涓?---
+    - name: "Google News 璐㈢粡鍟嗕笟"
+      url: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+      category: "璐㈢粡涓庡晢涓?
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    - name: "BBC Business"
+      url: "https://feeds.bbci.co.uk/news/business/rss.xml"
+      category: "璐㈢粡涓庡晢涓?
+      lang: "en"
+      max_items: 8
+      enabled: true
+
+    - name: "CNBC Top News"
+      url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
+      category: "璐㈢粡涓庡晢涓?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+articles:
+  lookback_days: 14
+  enable_hacker_news: true
+  hn_limit: 16
+  hn_min_score: 80
+  feeds:
+    # --- 璐㈡姤涓庣粡娴?---
+    - name: "璐㈡姤鍒嗘瀽涓庣粡娴庨娴嬩笓棰?
+      url: "https://news.google.com/rss/search?q=%E8%B4%A2%E6%8A%A5%E5%88%86%E6%9E%90+OR+%E7%BB%8F%E6%B5%8E%E9%A2%84%E6%B5%8B+OR+%E5%AE%8F%E8%A7%82%E7%BB%8F%E6%B5%8E&hl=zh-CN&gl=CN&ceid=CN:zh-Hans"
+      category: "璐㈡姤涓庣粡娴?
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    - name: "The Economist 璐㈢粡"
+      url: "https://www.economist.com/finance-and-economics/rss.xml"
+      category: "璐㈡姤涓庣粡娴?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    # --- 鏀胯瘎涓庢繁搴?---
+    - name: "Project Syndicate 鍥介檯涓撴爮"
+      url: "https://www.project-syndicate.org/rss"
+      category: "鏀胯瘎涓庢繁搴?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "The Conversation 娣卞害鍒嗘瀽"
+      url: "https://theconversation.com/global/articles.atom"
+      category: "鏀胯瘎涓庢繁搴?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    # --- 鏁呬簨涓庡摬鐞?---
+    - name: "Aeon 娣卞害浜烘枃涓庡摬鐞?
+      url: "https://aeon.co/feed.rss"
+      category: "鏁呬簨涓庡摬鐞?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "Longreads 绮鹃€夋晠浜嬩笌闈炶櫄鏋?
+      url: "https://longreads.com/feed/"
+      category: "鏁呬簨涓庡摬鐞?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    - name: "Psyche 蹇冪悊涓庝汉鐢熸€濊€?
+      url: "https://psyche.co/feed.rss"
+      category: "鏁呬簨涓庡摬鐞?
+      lang: "en"
+      max_items: 6
+      enabled: true
+
+    # --- 绉戞妧涓庢潅璋?---
+    - name: "灏戞暟娲?
+      url: "https://sspai.com/feed"
+      category: "绉戞妧涓庢潅璋?
+      lang: "zh"
+      max_items: 8
+      enabled: true
+
+    - name: "闃竴宄扮殑缃戠粶鏃ュ織"
+      url: "https://www.ruanyifeng.com/blog/atom.xml"
+      category: "绉戞妧涓庢潅璋?
+      lang: "zh"
+      max_items: 5
+      enabled: true
+
+llm:
+  base_url: "https://api.deepseek.com/v1"
+  api_key: "YOUR_DEEPSEEK_API_KEY"
+  model: "deepseek-chat"
+  timeout: 90
+
+email:
+  enabled: true
+  smtp_host: "smtp.163.com"
+  smtp_port: 465
+  use_ssl: true
+  username: "your_email@163.com"
+  password: "YOUR_SMTP_AUTH_CODE"
+  sender_name: "姣忔棩浼磋灏忓姪鎵?
+  to_addrs:
+    - "your_email@163.com"
+
+local_output:
+  enabled: true
+  output_dir: "output"
+
