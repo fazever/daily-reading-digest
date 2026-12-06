@@ -239,3 +239,11 @@ local_output:
   enabled: true
   output_dir: "output"
 
+bookmarks:
+  enabled: true
+  host: "127.0.0.1"
+  port: 8765
+  auto_star_github: true
+  markdown_path: "output/bookmarks.md"
+  log_path: "logs/bookmarks.log"
+

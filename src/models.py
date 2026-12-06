@@ -42,6 +42,7 @@ class CuratedGitHubRepo:
     tech_stack_note: str
     ai_remix_idea: str
     why_recommended: str
+    item_id: str = ""
 
 
 @dataclass
@@ -66,6 +67,7 @@ class CuratedArticle:
     highlight_quote: str
     why_recommended: str
     is_english_source: bool = False
+    item_id: str = ""
 
 
 @dataclass
@@ -77,3 +79,4 @@ class DigestReport:
     news_items: List[CuratedNewsItem] = field(default_factory=list)
     articles: List[CuratedArticle] = field(default_factory=list)
     source_stats: dict = field(default_factory=dict)
+    bookmark_base_url: str = ""

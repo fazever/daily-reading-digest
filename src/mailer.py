@@ -40,9 +40,19 @@ def _article_cat_style(category: str) -> tuple[str, str]:
 
 
 def render_html_digest(report: DigestReport) -> str:
+    bm_base = (report.bookmark_base_url or "").rstrip("/")
     github_cards: List[str] = []
     for idx, repo in enumerate(report.github_repos, start=1):
         fg, bg = _track_style(repo.track)
+        bm_btn = ""
+        if bm_base and repo.item_id:
+            save_url = f"{bm_base}/save?id={repo.item_id}"
+            bm_btn = (
+                f'<div style="margin-top:10px;">'
+                f'<a href="{_e(save_url)}" target="_blank" style="display:inline-block;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:5px 12px;border-radius:999px;text-decoration:none;margin-right:8px;">⭐ 一键收藏（同步 Star）</a>'
+                f'<a href="{_e(repo.url)}" target="_blank" style="display:inline-block;font-size:12px;font-weight:600;color:#2563eb;text-decoration:none;">前往 GitHub →</a>'
+                f'</div>'
+            )
         github_cards.append(
             f"""
             <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:18px 20px;margin-bottom:14px;">
@@ -68,6 +78,7 @@ def render_html_digest(report: DigestReport) -> str:
               <div style="font-size:12px;color:#6b7280;line-height:1.6;">
                 💡 推荐理由：{_e(repo.why_recommended)}
               </div>
+              {bm_btn}
             </div>
             """
         )
@@ -156,7 +167,8 @@ def render_html_digest(report: DigestReport) -> str:
               <div style="font-size:13px;color:#4b5563;line-height:1.6;margin-bottom:10px;">
                 <strong>为什么值得读：</strong>{_e(art.why_recommended)}
               </div>
-              <div>
+              <div style="margin-top:10px;">
+                {(f'<a href="{_e(bm_base)}/save?id={_e(art.item_id)}" target="_blank" style="display:inline-block;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:5px 12px;border-radius:999px;text-decoration:none;margin-right:10px;">⭐ 一键收藏</a>' if (bm_base and art.item_id) else '')}
                 <a href="{_e(art.url)}" target="_blank" style="display:inline-block;font-size:13px;font-weight:600;color:#2563eb;text-decoration:none;">{orig_label}</a>
               </div>
             </div>
@@ -189,7 +201,8 @@ def render_html_digest(report: DigestReport) -> str:
       <div>
         <a href="#github" style="display:inline-block;background:rgba(255,255,255,0.16);color:#ffffff;text-decoration:none;font-size:13px;padding:6px 12px;border-radius:999px;margin-right:8px;margin-bottom:6px;">🚀 GitHub 灵感</a>
         <a href="#news" style="display:inline-block;background:rgba(255,255,255,0.16);color:#ffffff;text-decoration:none;font-size:13px;padding:6px 12px;border-radius:999px;margin-right:8px;margin-bottom:6px;">🌍 当日新闻</a>
-        <a href="#articles" style="display:inline-block;background:rgba(255,255,255,0.16);color:#ffffff;text-decoration:none;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:6px;">📖 精选文章</a>
+        <a href="#articles" style="display:inline-block;background:rgba(255,255,255,0.16);color:#ffffff;text-decoration:none;font-size:13px;padding:6px 12px;border-radius:999px;margin-right:8px;margin-bottom:6px;">📖 精选文章</a>
+        {(f'<a href="{_e(bm_base)}" target="_blank" style="display:inline-block;background:rgba(254,243,199,0.25);color:#fef3c7;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;margin-bottom:6px;">⭐ 我的收藏夹</a>' if bm_base else '')}
       </div>
     </div>
 

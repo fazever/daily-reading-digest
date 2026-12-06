@@ -16,7 +16,7 @@ from src.fetchers.http_client import build_session
 from src.fetchers.news_fetcher import collect_news_candidates
 from src.mailer import render_html_digest, save_local_html, send_email_digest
 from src.models import DigestReport
-from src.storage import SeenStorage
+from src.storage import SeenStorage, make_item_id
 
 
 def setup_logging(log_path: str | Path) -> None:
@@ -107,6 +107,47 @@ def main() -> int:
         recent_titles=recent_article_titles,
     )
 
+    bm_cfg = cfg.get("bookmarks", {})
+    bm_enabled = bool(bm_cfg.get("enabled", True))
+    bm_base_url = (
+        f"http://{bm_cfg.get('host', '127.0.0.1')}:{int(bm_cfg.get('port', 8765))}"
+        if bm_enabled
+        else ""
+    )
+
+    digest_item_records = []
+    for r in curated_github:
+        r.item_id = make_item_id("github", r.full_name)
+        digest_item_records.append(
+            {
+                "id": r.item_id,
+                "item_type": "github",
+                "item_key": r.full_name,
+                "title": r.chinese_title,
+                "url": r.url,
+                "tag": r.track,
+                "summary": r.plain_intro,
+                "extra_note": r.ai_remix_idea,
+                "source_name": r.full_name,
+            }
+        )
+    for a in curated_articles:
+        a.item_id = make_item_id("article", a.url)
+        digest_item_records.append(
+            {
+                "id": a.item_id,
+                "item_type": "article",
+                "item_key": a.url,
+                "title": a.title,
+                "url": a.url,
+                "tag": a.category,
+                "summary": a.digest,
+                "extra_note": a.highlight_quote or a.why_recommended,
+                "source_name": a.source_name,
+            }
+        )
+    storage.save_digest_items(digest_item_records)
+
     date_str = datetime.now().strftime("%Y-%m-%d")
     report = DigestReport(
         date_str=date_str,
@@ -120,6 +161,7 @@ def main() -> int:
             "news_raw": len(news_candidates),
             "articles_raw": len(article_candidates),
         },
+        bookmark_base_url=bm_base_url,
     )
 
     html_content = render_html_digest(report)
