@@ -24,18 +24,23 @@ Register-ScheduledTask `
     -Description "每日早上自动整理热门 GitHub 项目、当日新闻与精选文章，经 DeepSeek 分析后发送至个人邮箱" `
     -Force | Out-Null
 
-# 将本机收藏夹服务加入当前用户「启动」文件夹（无需管理员权限，登录即静默自启）
-if (Test-Path $BookmarkBatPath) {
-    $StartupDir = [Environment]::GetFolderPath("Startup")
-    $ShortcutPath = Join-Path $StartupDir "Daily-Reading-Digest-Bookmarks.lnk"
-    $WshShell = New-Object -ComObject WScript.Shell
-    $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
-    $Shortcut.TargetPath = $BookmarkBatPath
-    $Shortcut.WorkingDirectory = $ProjectDir
-    $Shortcut.WindowStyle = 7
-    $Shortcut.Description = "开机静默启动每日伴读本机一键收藏服务 (http://127.0.0.1:8765)"
-    $Shortcut.Save()
+# 注册当前用户登录时静默自启本机收藏夹服务（无需管理员权限，且立即启动）
+$PythonwExe = Join-Path $ProjectDir ".venv\Scripts\pythonw.exe"
+if (-not (Test-Path $PythonwExe)) {
+    $PythonwExe = "pythonw.exe"
 }
+$BookmarkTaskName = "Daily-Reading-Digest-Bookmarks"
+$BmAction = New-ScheduledTaskAction -Execute $PythonwExe -Argument "-m src.bookmark_server" -WorkingDirectory $ProjectDir
+$BmTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$BmSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 0)
+Register-ScheduledTask `
+    -TaskName $BookmarkTaskName `
+    -Action $BmAction `
+    -Trigger $BmTrigger `
+    -Settings $BmSettings `
+    -Description "登录时静默启动每日伴读本机一键收藏服务 (http://127.0.0.1:8765)" `
+    -Force | Out-Null
+Start-ScheduledTask -TaskName $BookmarkTaskName -ErrorAction SilentlyContinue
 
-Write-Host "已注册 Windows 定时任务 [$TaskName]（每天 $Time 自动发日报），并已添加本机收藏夹服务开机自启。"
-Write-Host "如需取消，可运行: Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false"
+Write-Host "已注册 Windows 定时任务 [$TaskName]（每天 $Time 自动发日报）与 [$BookmarkTaskName]（开机自启本机收藏夹服务）。"
+Write-Host "如需取消，可运行: Unregister-ScheduledTask -TaskName '$TaskName','$BookmarkTaskName' -Confirm:`$false"
